@@ -38,4 +38,12 @@ The preview sheet uses 14 rows, in board order, each 120 × 85 pixels. After cha
 montage img/maze{1..14}.png -tile 1x14 -geometry 120x85+0+0 -background white -strip -quality 82 img/previews.jpg
 ```
 
-Possible future work includes undoing a stroke or adding a score recorder. Both would change classroom use and are outside this update.
+## Classroom feature checks
+
+- Verified undo restores the previous ink and that new strokes use the selected opacity. Undo stores paths, colours, widths and opacity rather than saving full canvas snapshots.
+- Decoded exported PNGs from both the extracted project and the single-file build. Checked 3508 × 2480 output and colour at a known point on the route.
+- Paused at 48 seconds, advanced the simulated clock 90 seconds, resumed and verified 45 seconds remained three seconds later.
+- Checked that a shuffle changed boards and reset stroke history. Confirmed 130 and 100 points combined for the same team, a second team could score −10, undo restored 130 and reset cleared the scoreboard.
+- Scanned the scoreboard at 320 pixels wide with axe-core. No violations were reported in that view.
+
+The initial image transfer figure above applies to the normal project. The standalone build deliberately embeds all boards to work without separate image files.

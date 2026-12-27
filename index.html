@@ -74,6 +74,40 @@
     header {justify-content:center}
     #workspace {min-height:120px}
   }
+  #toolbar {justify-content:center;width:100%;flex-wrap:wrap}
+  #toolbar input[type=range] {width:76px}
+  #scoreBtn,#record {background:#184f46;color:white;border-color:#184f46}
+  button:disabled {cursor:default;opacity:.65}
+  #random {width:100%;margin-bottom:10px}
+  #scores {width:min(94vw,530px);padding:20px}
+  #scores h2 {margin:6px 0}
+  #scores p {font-size:.91rem}
+  #scores label {display:grid;gap:4px;font-weight:bold;font-size:.89rem}
+  #scores input {width:100%;min-width:0;border:1px solid #907a49;border-radius:8px;padding:6px;cursor:text;background:white;font-size:16px}
+  .pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+  .scoreline {display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  #total {font-size:1.55rem;font-weight:bold;color:#184f46}
+  #record {width:100%;margin-top:10px}
+  #totals {width:100%;border-collapse:collapse;margin:10px 0;text-align:right}
+  #totals th,#totals td {padding:7px;border-bottom:1px solid #cfc7ad}
+  #totals :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
+  #totals tbody tr:first-child {background:#ffedaf;font-weight:bold}
+  #scoreNote {min-height:1.5em;overflow-wrap:anywhere}
+  #scores h3 {margin:16px 0 4px}
+  #timerDisplay[data-paused] {color:#713908;background:#ffedaf}
+  #localImage {width:100%}
+  @media(max-width:520px) {
+    header,footer,#toolbar {gap:4px;padding:4px}
+    header button,footer button {padding:4px 6px;font-size:.82rem}
+    #timeSelect {width:99px;padding:2px;font-size:.78rem}
+    #timerDisplay {font-size:1rem}
+    #scores {padding:12px}
+    #toolbar label {font-size:.82rem}
+  }
+  @media(max-height:500px) {
+    #toolbar {max-height:28dvh;overflow:auto}
+    #workspace {min-height:138px}
+  }
 </style>
 </head>
 <body>
@@ -81,16 +115,20 @@
   <h1>The Amazing Maze!</h1>
   <button id="toggleSidebar" aria-controls="sidebar">☰ Mazes</button>
   <button id="toolbarToggle" aria-controls="toolbar">✎ Tools</button>
+  <button id="undo" disabled>Undo</button>
+  <button id="scoreBtn" aria-haspopup="dialog" disabled>Scores</button>
   <button id="toggleIntroBtn" aria-haspopup="dialog">Info</button>
   <div id="toolbar" role="group" aria-label="Drawing tools">
     <label>Colour <input type="color" id="colorPicker" value="#ff4500"></label>
     <label>Thickness <input type="range" id="thicknessSlider" min="1" max="20" value="3"></label>
+    <label>Opacity <input type="range" id="opacity" min="10" max="100" step="5" value="100"><span id="percent" aria-hidden="true">100%</span></label>
+    <button id="savePng" disabled>Save PNG</button>
     <button id="clearBtn">Clear</button>
     <button id="fullscreenBtn">Fullscreen</button>
   </div>
 </header>
 <div id="workspace">
-  <nav id="sidebar" aria-label="Choose a maze"><div id="mazeList"></div></nav>
+  <nav id="sidebar" aria-label="Choose a maze"><button id="random">Shuffle maze</button><div id="mazeList"></div></nav>
   <main>
     <div id="name" role="status"></div>
     <div id="stage">
@@ -112,9 +150,39 @@
     </select>
   </label>
   <button id="startTimerBtn">Start timer</button>
+  <button id="pause" hidden>Pause</button>
   <span id="timerDisplay" role="timer" aria-label="Time remaining">00:00</span>
   <span id="feedback" class="sr" role="status"></span>
 </footer>
+<dialog id="scores" aria-labelledby="scoreHeading">
+  <button id="closeScores" style="float:right">Close</button>
+  <h2 id="scoreHeading">Round score</h2>
+  <p id="roundBoard"></p>
+  <form id="round">
+    <div class="pair">
+      <label>Bonus points<input id="bonus" type="number" min="0" max="99999" inputmode="numeric" placeholder="0"></label>
+      <label>Deductions<input id="deduct" type="number" min="0" max="99999" inputmode="numeric" placeholder="0"></label>
+    </div>
+    <div class="scoreline"><span id="formula"></span><output id="total" for="bonus deduct"></output></div>
+    <label>Team name<input id="team" maxlength="32" list="teams" autocomplete="off" placeholder="e.g. Blue team" required></label>
+    <datalist id="teams"></datalist>
+    <button id="record">Add round to scoreboard</button>
+  </form>
+  <p role="status" id="scoreNote"></p>
+  <h3>Team scoreboard</h3>
+  <table id="totals" aria-label="Cumulative team points">
+    <thead><tr><th>Team</th><th>Rounds</th><th>Points</th></tr></thead>
+    <tbody id="ranking"></tbody>
+  </table>
+  <div class="scoreline"><button id="removeRound" disabled>Undo last round</button><button id="resetScores" disabled>Reset scores</button></div>
+  <p>Reuse a team name to add to its total. Scores stay in this tab until you reset, refresh or close it.</p>
+</dialog>
+<dialog id="exportProblem" aria-labelledby="exportTitle">
+  <h2 id="exportTitle">Save your maze</h2>
+  <p id="exportText" role="status"></p>
+  <input id="localImage" type="file" accept="image/png" aria-label="Select the original maze image">
+  <form method="dialog"><button>Close</button></form>
+</dialog>
 <dialog id="introTray" aria-labelledby="introTitle">
   <button id="closeIntro" autofocus>Close</button>
   <h2 id="introTitle">How to play</h2>
@@ -124,6 +192,8 @@
     <li>Use the points printed on the board to score together. Swap roles and try again.</li>
     <li>The timer is optional. Clear resets your drawing and timer. Changing mazes clears your drawing.</li>
   </ol>
+  <p><strong>Tools</strong> adjusts opacity for new strokes and saves the full board as a PNG. Undo removes your latest stroke. Use Mazes → Shuffle maze for a different challenge.</p>
+  <p><strong>Scores</strong> adds bonuses to 100 and subtracts deductions. Enter a team name to record a round. Pause the timer before scoring if needed.</p>
   <p><strong>Keyboard</strong> — Tab to the maze. Use arrows to move the circle to the start. Space toggles drawing. Hold Shift to move faster.</p>
     <div style="font-size: 0.8em; line-height: 1.4; color: #555;">
       <br /><p>Credits</p>
@@ -175,7 +245,7 @@ el('toolbarToggle').onclick = () => {
 el('toggleIntroBtn').onclick = () => el('introTray').showModal();
 el('closeIntro').onclick = () => el('introTray').close();
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !el('introTray').open && !el('sidebar').hidden) {
+  if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !el('sidebar').hidden) {
     showList(false);
     el('toggleSidebar').focus();
   }
@@ -199,6 +269,7 @@ function loadMaze(index) {
   }
   if (index === selected && !board.hidden) return;
   resetPen();
+  el('savePng').disabled = el('scoreBtn').disabled = el('undo').disabled = true;
   board.hidden = true;
   el('message').textContent = '';
   const label = titles[Math.floor(index/2)] + (index%2 ? ' · With points' : '');
@@ -212,6 +283,9 @@ function loadMaze(index) {
     selected = index;
     choices.forEach((button,i) => button.setAttribute('aria-current',String(i === selected)));
     el('picture').replaceWith(image);
+    strokes.length = 0;
+    el('savePng').disabled = el('scoreBtn').disabled = false;
+    resetDraft();
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     canvas.setAttribute('aria-label',label + ' drawing board');
@@ -242,26 +316,68 @@ for (let i=0; i<titles.length*2; i++) {
   el('mazeList').append(button);
 }
 
+el('random').onclick = () => {
+  const count = choices.length;
+  const index = selected < 0 ? Math.floor(Math.random()*count)
+    : (selected + 1 + Math.floor(Math.random()*(count-1))) % count;
+  loadMaze(index);
+};
+
+// Store paths rather than a multi-megabyte bitmap for every undo step.
+const strokes = [];
+let stroke = null;
 let pointer = null;
 let position, penDown;
 function resetPen() {
+  stroke = null;
   pointer = null;
   penDown = false;
   position = {x:0,y:0};
   el('tip').hidden = true;
 }
+function paint(line, from, to) {
+  ctx.globalAlpha = line.alpha;
+  ctx.strokeStyle = line.colour;
+  ctx.lineWidth = line.width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.stroke();
+}
 function move(next, draw) {
   if (draw && canvas.clientWidth) {
-    ctx.strokeStyle = el('colorPicker').value;
-    ctx.lineWidth = Number(el('thicknessSlider').value) * canvas.width / canvas.clientWidth;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(position.x, position.y);
-    ctx.lineTo(next.x, next.y);
-    ctx.stroke();
+    if (!stroke) {
+      stroke = {
+        colour:el('colorPicker').value,
+        width:Number(el('thicknessSlider').value)*canvas.width/canvas.clientWidth,
+        alpha:Number(el('opacity').value)/100,
+        points:[position]
+      };
+      strokes.push(stroke);
+      el('undo').disabled = false;
+    }
+    paint(stroke,position,next);
+    stroke.points.push(next);
   }
   position = next;
 }
+el('opacity').oninput = () => {
+  el('percent').textContent = el('opacity').value + '%';
+  el('opacity').setAttribute('aria-valuetext',el('percent').textContent);
+};
+el('opacity').oninput();
+el('undo').onclick = () => {
+  if (!strokes.length) return;
+  endInput();
+  strokes.pop();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (const line of strokes) {
+    for (let i=1; i<line.points.length; i++) paint(line,line.points[i-1],line.points[i]);
+  }
+  el('undo').disabled = !strokes.length;
+  el('feedback').textContent = 'Stroke removed. Remaining strokes ' + strokes.length;
+};
 function locate(event) {
   const r = canvas.getBoundingClientRect();
   return {x:(event.clientX-r.left)*canvas.width/r.width, y:(event.clientY-r.top)*canvas.height/r.height};
@@ -284,6 +400,7 @@ canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = endS
 window.addEventListener('blur',endInput);
 canvas.onblur = endInput;
 function endInput() {
+  stroke = null;
   pointer = null;
   penDown = false;
   el('tip').hidden = true;
@@ -300,6 +417,7 @@ canvas.onkeydown = event => {
     move({x:clamp(position.x+vector[0]*step,canvas.width),
           y:clamp(position.y+vector[1]*step,canvas.height)},penDown);
   } else if (!event.repeat) {
+    stroke = null;
     penDown = !penDown;
     el('feedback').textContent = penDown ? 'Pen down' : 'Pen up';
   }
@@ -310,28 +428,173 @@ canvas.onkeydown = event => {
   tip.style.top = 100*position.y/canvas.height + '%';
 };
 
-let timer;
+let timer, deadline, pausedMs = 0;
 function display(seconds) {
   el('timerDisplay').textContent = [Math.floor(seconds/60),seconds%60]
     .map(n => String(n).padStart(2,'0')).join(':');
 }
-el('startTimerBtn').onclick = () => {
+function resetClock() {
   clearTimeout(timer);
-  const deadline = Date.now() + Number(el('timeSelect').value)*1000;
-  function tick() {
-    const remaining = Math.max(0,deadline-Date.now());
-    display(Math.ceil(remaining/1000));
-    if (!remaining) { alert("Time’s up!"); return; }
-    timer = setTimeout(tick,remaining%1000 || 1000);
-  }
+  pausedMs = 0;
+  display(0);
+  el('pause').hidden = true;
+  el('pause').textContent = 'Pause';
+  el('timerDisplay').removeAttribute('data-paused');
+  el('startTimerBtn').textContent = 'Start timer';
+}
+function tick() {
+  const remaining = Math.max(0,deadline-Date.now());
+  display(Math.ceil(remaining/1000));
+  if (!remaining) { resetClock(); alert("Time’s up!"); return; }
+  timer = setTimeout(tick,remaining%1000 || 1000);
+}
+function runClock(ms) {
+  resetClock();
+  el('pause').hidden = false;
+  el('startTimerBtn').textContent = 'Restart';
+  deadline = Date.now() + ms;
   tick();
+}
+el('startTimerBtn').onclick = () => runClock(Number(el('timeSelect').value)*1000);
+el('pause').onclick = () => {
+  if (pausedMs) { runClock(pausedMs); return; }
+  clearTimeout(timer);
+  pausedMs = Math.max(0,deadline-Date.now());
+  if (!pausedMs) { tick(); return; }
+  el('pause').textContent = 'Resume';
+  el('timerDisplay').setAttribute('data-paused','');
+  display(Math.ceil(pausedMs/1000));
 };
 el('clearBtn').onclick = () => {
-  clearTimeout(timer);
-  display(0);
+  resetClock();
   resetPen();
+  strokes.length = 0;
+  el('undo').disabled = true;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   el('feedback').textContent = 'Drawing and timer cleared';
+};
+
+const rounds = [];
+function score() {
+  const bonus = Number(el('bonus').value);
+  const deduction = Number(el('deduct').value);
+  const total = 100 + bonus - deduction;
+  const valid = el('bonus').validity.valid && el('deduct').validity.valid;
+  el('formula').textContent = valid ? '100 + ' + bonus + ' − ' + deduction + ' =' : 'Use whole numbers from 0 to 99,999.';
+  el('total').value = valid ? total + ' pts' : '—';
+  return total;
+}
+function resetDraft() {
+  el('round').reset();
+  el('team').setCustomValidity('');
+  el('scoreNote').textContent = '';
+  score();
+}
+function rankTeams(message) {
+  const teams = new Map();
+  for (const round of rounds) {
+    const key = round.name.toLowerCase();
+    if (!teams.has(key)) teams.set(key,{name:round.name,count:0,points:0});
+    const team = teams.get(key);
+    team.count++;
+    team.points += round.points;
+  }
+  el('teams').replaceChildren();
+  el('ranking').replaceChildren();
+  for (const team of [...teams.values()].sort((a,b)=>b.points-a.points || a.name.localeCompare(b.name))) {
+    const row = el('ranking').insertRow();
+    for (const value of [team.name,team.count,team.points]) row.insertCell().textContent = value;
+    el('teams').append(new Option(team.name,team.name));
+  }
+  el('resetScores').disabled = el('removeRound').disabled = !rounds.length;
+  el('scoreNote').textContent = message;
+}
+el('scoreBtn').onclick = () => {
+  el('roundBoard').textContent = el('name').textContent;
+  el('scores').showModal();
+};
+el('closeScores').onclick = () => el('scores').close();
+el('round').oninput = () => {
+  el('team').setCustomValidity('');
+  el('scoreNote').textContent = '';
+  score();
+};
+el('round').onsubmit = event => {
+  event.preventDefault();
+  const name = el('team').value.trim();
+  if (!name) {
+    el('team').setCustomValidity('Enter a team name.');
+    el('team').reportValidity();
+    return;
+  }
+  const points = score();
+  rounds.push({name,points});
+  resetDraft();
+  rankTeams(name + ' scored ' + points + ' points.');
+};
+el('removeRound').onclick = () => {
+  const round = rounds.pop();
+  rankTeams('Removed ' + round.points + ' points for ' + round.name + '.');
+};
+el('resetScores').onclick = () => {
+  if (!confirm('Remove all team scores and start again?')) return;
+  rounds.length = 0;
+  resetDraft();
+  rankTeams('All scores cleared.');
+};
+
+// A file:// browser may restrict canvas reads. Allow an explicit local file selection.
+function exportNotice(text, local) {
+  el('exportText').textContent = text;
+  el('localImage').hidden = !local;
+  if (!el('exportProblem').open) el('exportProblem').showModal();
+}
+function savePng(image) {
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const filename = 'maze' + (selected+1);
+  const context = out.getContext('2d');
+  const failed = () => exportNotice('PNG export failed. Try again in another browser.',false);
+  if (!context) return failed();
+  context.fillStyle = 'white';
+  context.fillRect(0,0,out.width,out.height);
+  context.drawImage(image,0,0);
+  context.drawImage(canvas,0,0);
+  try {
+    out.toBlob(blob => {
+      if (!blob) return failed();
+      el('exportProblem').close();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename + '-route.png';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href),60000);
+    },'image/png');
+  } catch (error) {
+    if (error.name !== 'SecurityError') return failed();
+    exportNotice('Your browser needs permission to use the board image. Choose img/' + filename + '.png from the project folder. Your route will be included.',true);
+  }
+}
+el('savePng').onclick = () => savePng(el('picture'));
+el('localImage').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const name = 'maze' + (selected+1) + '.png';
+  if (file.name !== name) return exportNotice('Choose ' + name + ' from the img folder.',true);
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (image.width !== canvas.width || image.height !== canvas.height) throw Error();
+    if (el('exportProblem').open) savePng(image);
+  } catch {
+    exportNotice('Check you selected img/' + name + ' from inside the img folder.',true);
+  } finally { URL.revokeObjectURL(url); }
 };
 const full = el('fullscreenBtn');
 full.hidden = !document.fullscreenEnabled;
