@@ -1,213 +1,200 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en-AU">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Amazing Maze!</title>
-  <style>
-    html, body {
-      margin: 0;
-      height: 100%;
-      overflow: hidden;
-      font-family: 'Comic Sans MS', cursive, system-ui, -apple-system, Segoe UI, Roboto;
-      background-color: #FFFBCC;
-      overscroll-behavior: none;
-    }
-
-    /* Sidebar */
-    #sidebar {
-      position: fixed;
-      top: 0; left: 0; bottom: 0;
-      width: 240px;
-      background: #FFF8DC;
-      overflow-y: auto;
-      box-shadow: 3px 0 8px rgba(0,0,0,0.2);
-      transition: transform 0.3s;
-      z-index: 100;
-      border-right: 3px solid #FFD700;
-    }
-    #sidebar.closed { transform: translateX(-100%); }
-
-    #toggleSidebar {
-      position: absolute;
-      top: 10px; right: -40px;
-      width: 36px; height: 36px;
-      background: #FFD700;
-      border: 2px solid #FFA500;
-      border-radius: 50%;
-      font-size: 20px;
-      cursor: pointer;
-      box-shadow: 1px 1px 4px rgba(0,0,0,0.3);
-      z-index: 102;
-    }
-
-    #sidebar h3 { margin: 56px 12px 8px; }
-
-    #mazeList { list-style: none; padding: 8px 10px 20px; margin: 0; }
-    #mazeList li {
-      display: flex; align-items: center;
-      padding: 8px; margin-bottom: 8px;
-      background: #FFF5E1; cursor: pointer;
-      border: 2px dashed #FF9900; border-radius: 8px;
-      transition: background 0.2s;
-    }
-    #mazeList li:hover { background: #FFEDB5; }
-    #mazeList li img.thumb {
-      width: 48px; height: 48px; object-fit: contain;
-      margin-right: 10px; border-radius: 4px; border: 1px solid #DDD; background: #fff;
-    }
-
-    /* Intro tray */
-    #introTray {
-      position: fixed;
-      top: 0; right: 0; bottom: 0;
-      width: 260px;
-      background: #FFF8DC;
-      box-shadow: -3px 0 8px rgba(0,0,0,0.2);
-      transform: translateX(100%);
-      transition: transform 0.3s;
-      z-index: 100;
-      padding: 20px;
-      border-left: 3px solid #FFD700;
-      overflow-y: auto;
-    }
-    #introTray.open { transform: translateX(0); }
-    #closeIntro {
-      position: sticky; top: 0; left: 0;
-      background: #FFD700; border: none; border-radius: 50%;
-      width: 30px; height: 30px; cursor: pointer; font-size: 16px; margin-bottom: 8px;
-    }
-
-    /* Collapsible top toolbar */
-    #toolbar {
-      position: fixed;
-      top: 12px; left: 12px; right: 12px;
-      margin-left: 268px; /* clear the open sidebar */
-      display: flex; align-items: center; gap: 12px;
-      background: rgba(255,255,255,0.95);
-      padding: 10px 12px;
-      border: 2px solid #FFD700; border-radius: 8px;
-      box-shadow: 0 0 8px rgba(0,0,0,0.2);
-      z-index: 101;
-      transition: margin-left .3s, transform .25s ease;
-    }
-    #sidebar.closed ~ #toolbar { margin-left: 12px; }
-    #toolbar.collapsed { transform: translateY(-120%); }
-    #toolbar * { font-size: 14px; }
-    #toolbar label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-    #toolbar input, #toolbar select, #toolbar button { cursor: pointer; }
-    #toolbar button {
-      background: #FFD700; border: 2px solid #FFA500;
-      border-radius: 6px; padding: 4px 8px; box-shadow: 1px 1px 3px rgba(0,0,0,0.2);
-    }
-
-    /* Toolbar collapse toggle */
-    #toolbarToggle {
-      position: fixed; top: 10px; left: 10px;
-      width: 36px; height: 36px; border-radius: 10px;
-      border: 2px solid #FFA500; background: #FFD700;
-      z-index: 102; display: grid; place-items: center;
-      box-shadow: 1px 1px 4px rgba(0,0,0,0.25);
-      transition: left .3s;
-    }
-    #sidebar:not(.closed) ~ #toolbarToggle { left: 260px; }
-
-    /* Timer */
-    #timerPopup {
-      position: fixed; bottom: 0; left: 260px; right: 0;
-      background: rgba(255,255,255,0.95);
-      padding: 10px 12px; border-top: 2px solid #FFD700;
-      box-shadow: 0 -2px 8px rgba(0,0,0,0.2);
-      z-index: 101; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-      transition: left .3s, right .3s;
-    }
-    #timerPopup label { display: flex; align-items: center; gap: 6px; }
-    #sidebar.closed ~ #timerPopup { left: 0; }
-    /* If intro tray is open, nudge timer to avoid overlap (optional) */
-    #introTray.open ~ #timerPopup { right: 260px; }
-
-    /* Canvas container: dynamically avoids panels using sibling selectors */
-    #canvasContainer {
-      position: absolute; top: 0; bottom: 0; left: 0; right: 0;
-      z-index: 0; transition: left .3s, right .3s;
-    }
-    /* When sidebar is open, shift canvas right */
-    #sidebar:not(.closed) ~ #canvasContainer { left: 260px; }
-    /* When intro tray is open, shrink canvas from right */
-    #introTray.open ~ #canvasContainer { right: 260px; }
-
-    #mazeCanvas {
-      display: block; width: 100%; height: 100%;
-      cursor: url('pencil.png') 0 32, crosshair;
-      touch-action: none;
-    }
-
-    @media (max-width: 768px) {
-      #toolbar { gap: 8px; flex-wrap: wrap; }
-      #toolbar label { font-size: 13px; }
-      #toolbarToggle { left: 10px !important; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Amazing Maze!</title>
+<style>
+  * {box-sizing:border-box}
+  [hidden] {display:none!important}
+  body {
+    margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column;
+    color:#302814; font:16px/1.4 'Trebuchet MS',system-ui,sans-serif; background:#fffbda;
+  }
+  button,select,input {font:inherit;color:inherit;cursor:pointer;min-height:44px}
+  button,select,input[type=color] {border:1px solid #947336;border-radius:10px;background:#fff;padding:6px 12px}
+  button {font-weight:700}
+  button:hover,button[aria-expanded=true] {background:#ffedaf}
+  :focus-visible {outline:3px solid #164bb1;outline-offset:2px}
+  header,footer,#toolbar,label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  header,footer {padding:10px 14px;background:#fffdf5}
+  header {border-bottom:2px solid #ebc660}
+  h1 {font-size:1.2rem;margin:0 auto 0 0}
+  #toolbar {font-size:.91rem}
+  input {accent-color:#805108}
+  input[type=color] {width:46px;padding:4px}
+  input[type=range] {width:96px;margin:0}
+  #startTimerBtn,#toggleSidebar {background:#ffda51}
+  footer {justify-content:center;border-top:2px solid #ebc660;font-size:.92rem}
+  #timerDisplay {font:bold 1.35rem monospace}
+  #workspace {display:flex;flex:1;min-height:160px}
+  nav {width:256px;overflow:auto;padding:12px;background:#fff8dd;border-right:1px solid #ebc660}
+  #mazeList {display:grid;gap:8px}
+  #mazeList button {display:flex;align-items:center;gap:10px;text-align:left;font-size:.92rem;padding:9px;border-color:#d4b96d}
+  #mazeList button[aria-current=true] {background:#ffeb9b;box-shadow:inset 4px 0 #935500}
+  .thumb {flex:0 0 60px;height:42.5px;background:white url('img/previews.jpg') 0 0/60px auto;border-radius:4px}
+  small {display:block;font-weight:400}
+  main {min-width:0;flex:1;display:flex;flex-direction:column}
+  #name {margin:6px 8px;text-align:center;font-size:.96rem;font-weight:bold}
+  #stage {flex:1;position:relative;min-height:100px;margin:0 10px 10px;display:grid;place-items:center}
+  #board {position:absolute;background:white;box-shadow:0 3px 12px #60490024}
+  #board img,canvas {position:absolute;inset:0;width:100%;height:100%;display:block}
+  canvas {cursor:url('pencil.png') 0 31,crosshair;touch-action:none}
+  #tip {pointer-events:none;position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;
+    border:3px solid #1744af;background:white;border-radius:50%;box-shadow:0 0 0 2px white}
+  #tip.down {background:#193893}
+  #message {max-width:32em;padding:12px;text-align:center}
+  dialog {border:2px solid #ac782a;border-radius:16px;background:#fffdf4;color:inherit;width:min(91vw,470px);max-height:86dvh}
+  dialog::backdrop {background:#352a1270}
+  #closeIntro {float:right}
+  h2 {margin:4px 0;font-size:1.25rem}
+  li {margin-bottom:6px}
+  .sr {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+  @media(max-width:980px),(max-height:500px) {
+    header,footer {padding:6px 8px;gap:6px;font-size:.88rem}
+    h1 {font-size:1rem}
+    #toolbar {width:100%;justify-content:center}
+    nav {width:100%;border:none}
+    #mazeList {grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+    nav:not([hidden]) + main {display:none}
+    #timeSelect {max-width:118px}
+    button,select {padding:5px 8px}
+    #name {font-size:.86rem;margin:3px}
+  }
+  @media(max-width:520px) {
+    h1 {flex-basis:100%;text-align:center}
+    header {justify-content:center}
+    #toolbar {font-size:.82rem;gap:5px}
+    #thicknessSlider {width:75px}
+    #timeLabel {position:absolute;clip-path:inset(50%);width:1px}
+  }
+  @media(max-height:500px) {
+    h1 {display:none}
+    #toolbar {width:auto}
+    header {justify-content:center}
+    #workspace {min-height:120px}
+  }
+  #toolbar {justify-content:center;width:100%;flex-wrap:wrap}
+  #toolbar input[type=range] {width:76px}
+  #scoreBtn,#record {background:#184f46;color:white;border-color:#184f46}
+  button:disabled {cursor:default;opacity:.65}
+  #random {width:100%;margin-bottom:10px}
+  #scores {width:min(94vw,530px);padding:20px}
+  #scores h2 {margin:6px 0}
+  #scores p {font-size:.91rem}
+  #scores label {display:grid;gap:4px;font-weight:bold;font-size:.89rem}
+  #scores input {width:100%;min-width:0;border:1px solid #907a49;border-radius:8px;padding:6px;cursor:text;background:white;font-size:16px}
+  .pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+  .scoreline {display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  #total {font-size:1.55rem;font-weight:bold;color:#184f46}
+  #record {width:100%;margin-top:10px}
+  #totals {width:100%;border-collapse:collapse;margin:10px 0;text-align:right}
+  #totals th,#totals td {padding:7px;border-bottom:1px solid #cfc7ad}
+  #totals :is(th,td):first-child {text-align:left;overflow-wrap:anywhere}
+  #totals tbody tr:first-child {background:#ffedaf;font-weight:bold}
+  #scoreNote {min-height:1.5em;overflow-wrap:anywhere}
+  #scores h3 {margin:16px 0 4px}
+  #timerDisplay[data-paused] {color:#713908;background:#ffedaf}
+  #localImage {width:100%}
+  @media(max-width:520px) {
+    header,footer,#toolbar {gap:4px;padding:4px}
+    header button,footer button {padding:4px 6px;font-size:.82rem}
+    #timeSelect {width:99px;padding:2px;font-size:.78rem}
+    #timerDisplay {font-size:1rem}
+    #scores {padding:12px}
+    #toolbar label {font-size:.82rem}
+  }
+  @media(max-height:500px) {
+    #toolbar {max-height:28dvh;overflow:auto}
+    #workspace {min-height:138px}
+  }
+</style>
 </head>
 <body>
-  <!-- Sidebar -->
-  <div id="sidebar">
-    <button id="toggleSidebar">☰</button>
-    <h3>The Amazing Maze</h3>
-    <ul id="mazeList">
-      <li data-src="img/maze1.png"><img class="thumb" src="img/maze1.png" alt="Maze 1"><span>🎈 Flying High</span></li>
-      <li data-src="img/maze2.png"><img class="thumb" src="img/maze2.png" alt="Maze 2"><span>🎈 Flying High (With Points)</span></li>
-      <li data-src="img/maze3.png"><img class="thumb" src="img/maze3.png" alt="Maze 3"><span>🐠 Under the Sea</span></li>
-      <li data-src="img/maze4.png"><img class="thumb" src="img/maze4.png" alt="Maze 4"><span>🐠 Under the Sea (With Points)</span></li>
-      <li data-src="img/maze5.png"><img class="thumb" src="img/maze5.png" alt="Maze 5"><span>🌉 Bridge to Bananas</span></li>
-      <li data-src="img/maze6.png"><img class="thumb" src="img/maze6.png" alt="Maze 6"><span>🌉 Bridge to Bananas (With Points)</span></li>
-      <li data-src="img/maze7.png"><img class="thumb" src="img/maze7.png" alt="Maze 7"><span>🐍 Slipping Past Snakes</span></li>
-      <li data-src="img/maze8.png"><img class="thumb" src="img/maze8.png" alt="Maze 8"><span>🐍 Slipping Past Snakes (With Points)</span></li>
-      <li data-src="img/maze9.png"><img class="thumb" src="img/maze9.png" alt="Maze 9"><span>🧟 Haunted House</span></li>
-      <li data-src="img/maze10.png"><img class="thumb" src="img/maze10.png" alt="Maze 10"><span>🧟 Haunted House (With Points)</span></li>
-      <li data-src="img/maze11.png"><img class="thumb" src="img/maze11.png" alt="Maze 11"><span>🕷️ Spider’s Web</span></li>
-      <li data-src="img/maze12.png"><img class="thumb" src="img/maze12.png" alt="Maze 12"><span>🕷️ Spider’s Web (With Points)</span></li>
-      <li data-src="img/maze13.png"><img class="thumb" src="img/maze13.png" alt="Maze 13"><span>🐊 Never Smile at a Crocodile</span></li>
-      <li data-src="img/maze14.png"><img class="thumb" src="img/maze13.png" alt="Maze 14"><span>🐊 Never Smile at a Crocodile (With Points)</span></li>
-    </ul>
+<header>
+  <h1>The Amazing Maze!</h1>
+  <button id="toggleSidebar" aria-controls="sidebar">☰ Mazes</button>
+  <button id="toolbarToggle" aria-controls="toolbar">✎ Tools</button>
+  <button id="undo" disabled>Undo</button>
+  <button id="scoreBtn" aria-haspopup="dialog" disabled>Scores</button>
+  <button id="toggleIntroBtn" aria-haspopup="dialog">Info</button>
+  <div id="toolbar" role="group" aria-label="Drawing tools">
+    <label>Colour <input type="color" id="colorPicker" value="#ff4500"></label>
+    <label>Thickness <input type="range" id="thicknessSlider" min="1" max="20" value="3"></label>
+    <label>Opacity <input type="range" id="opacity" min="10" max="100" step="5" value="100"><span id="percent" aria-hidden="true">100%</span></label>
+    <button id="savePng" disabled>Save PNG</button>
+    <button id="clearBtn">Clear</button>
+    <button id="fullscreenBtn">Fullscreen</button>
   </div>
-
-  <!-- Toolbar toggle -->
-  <button id="toolbarToggle" title="Show/Hide toolbar">⋯</button>
-
-  <!-- Toolbar -->
-  <div id="toolbar">
-    <button id="toggleIntroBtn">ℹ Info</button>
-    <label>✏️ Color: <input type="color" id="colorPicker" value="#FF4500"></label>
-    <label>🔍 Thickness: <input type="range" id="thicknessSlider" min="1" max="20" value="3"></label>
-    <button id="clearBtn">🗑️ Clear</button>
-    <button id="fullscreenBtn">🖥️ Fullscreen</button>
-  </div>
-
-  <!-- Timer -->
-  <div id="timerPopup">
-    <label>⏱ Time Limit:
-      <select id="timeSelect">
-        <option value="60">60 seconds</option>
-        <option value="120">2 minutes</option>
-        <option value="180">3 minutes</option>
-        <option value="300">5 minutes</option>
-      </select>
-    </label>
-    <button id="startTimerBtn">Start Timer</button>
-    <span id="timerDisplay">00:00</span>
-  </div>
-
-  <!-- Intro tray -->
-  <div id="introTray">
-    <button id="closeIntro">×</button>
-    <h2>How to Play</h2>
-    <ul style="padding-left: 20px;">
-      <li>Pick a maze from the side menu.</li>
-      <li>Choose your favourite pen or marker colour.</li>
-      <li>Put on a blindfold (or close your eyes) and let your friend give you directions.</li>
-      <li>Want a challenge? Set a timer and see how fast you can go!</li>
-    </ul>
+</header>
+<div id="workspace">
+  <nav id="sidebar" aria-label="Choose a maze"><button id="random">Shuffle maze</button><div id="mazeList"></div></nav>
+  <main>
+    <div id="name" role="status"></div>
+    <div id="stage">
+      <div id="message" role="alert"></div>
+      <div id="board" hidden>
+        <img id="picture" alt="" draggable="false">
+        <canvas id="mazeCanvas" tabindex="0" aria-describedby="keys">Draw a route across the maze.</canvas>
+        <span id="tip" hidden></span>
+      </div>
+    </div>
+    <div class="sr" id="keys">Arrows move the pen. Space raises or lowers it. Shift and an arrow move more quickly.</div>
+  </main>
+</div>
+<footer>
+  <label><span id="timeLabel">Time limit</span>
+    <select id="timeSelect">
+      <option value="60">60 seconds</option><option value="120">2 minutes</option>
+      <option value="180">3 minutes</option><option value="300">5 minutes</option>
+    </select>
+  </label>
+  <button id="startTimerBtn">Start timer</button>
+  <button id="pause" hidden>Pause</button>
+  <span id="timerDisplay" role="timer" aria-label="Time remaining">00:00</span>
+  <span id="feedback" class="sr" role="status"></span>
+</footer>
+<dialog id="scores" aria-labelledby="scoreHeading">
+  <button id="closeScores" style="float:right">Close</button>
+  <h2 id="scoreHeading">Round score</h2>
+  <p id="roundBoard"></p>
+  <form id="round">
+    <div class="pair">
+      <label>Bonus points<input id="bonus" type="number" min="0" max="99999" inputmode="numeric" placeholder="0"></label>
+      <label>Deductions<input id="deduct" type="number" min="0" max="99999" inputmode="numeric" placeholder="0"></label>
+    </div>
+    <div class="scoreline"><span id="formula"></span><output id="total" for="bonus deduct"></output></div>
+    <label>Team name<input id="team" maxlength="32" list="teams" autocomplete="off" placeholder="e.g. Blue team" required></label>
+    <datalist id="teams"></datalist>
+    <button id="record">Add round to scoreboard</button>
+  </form>
+  <p role="status" id="scoreNote"></p>
+  <h3>Team scoreboard</h3>
+  <table id="totals" aria-label="Cumulative team points">
+    <thead><tr><th>Team</th><th>Rounds</th><th>Points</th></tr></thead>
+    <tbody id="ranking"></tbody>
+  </table>
+  <div class="scoreline"><button id="removeRound" disabled>Undo last round</button><button id="resetScores" disabled>Reset scores</button></div>
+  <p>Reuse a team name to add to its total. Scores stay in this tab until you reset, refresh or close it.</p>
+</dialog>
+<dialog id="exportProblem" aria-labelledby="exportTitle">
+  <h2 id="exportTitle">Save your maze</h2>
+  <p id="exportText" role="status"></p>
+  <input id="localImage" type="file" accept="image/png" aria-label="Select the original maze image">
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="introTray" aria-labelledby="introTitle">
+  <button id="closeIntro" autofocus>Close</button>
+  <h2 id="introTitle">How to play</h2>
+  <ol>
+    <li>Choose a maze and a pen colour. Find the start and finish.</li>
+    <li>One partner gives directions. The other draws with a finger, pen or mouse. Try closing your eyes if comfortable, or keep them open.</li>
+    <li>Use the points printed on the board to score together. Swap roles and try again.</li>
+    <li>The timer is optional. Clear resets your drawing and timer. Changing mazes clears your drawing.</li>
+  </ol>
+  <p><strong>Tools</strong> adjusts opacity for new strokes and saves the full board as a PNG. Undo removes your latest stroke. Use Mazes → Shuffle maze for a different challenge.</p>
+  <p><strong>Scores</strong> adds bonuses to 100 and subtracts deductions. Enter a team name to record a round. Pause the timer before scoring if needed.</p>
+  <p><strong>Keyboard</strong> — Tab to the maze. Use arrows to move the circle to the start. Space toggles drawing. Hold Shift to move faster.</p>
     <div style="font-size: 0.8em; line-height: 1.4; color: #555;">
       <br /><p>Credits</p>
       <a href="https://www.flaticon.com/free-icons/bird" title="bird icons">Bird icons created by Mihimihi - Flaticon</a><br>
@@ -222,169 +209,408 @@
       <a href="https://www.flaticon.com/free-icons/spiderweb" title="spiderweb icons">Spiderweb icons created by kornkun - Flaticon</a><br>
       <a href="https://www.flaticon.com/free-icons/fly" title="fly icons">Fly icons created by Eucalyp - Flaticon</a>
     </div>
-  </div>
+</dialog>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const canvas = el('mazeCanvas');
+const ctx = canvas.getContext('2d');
+const board = el('board');
+const compact = matchMedia('(max-width:980px), (max-height:500px)');
+const titles = ['Flying High','Under the Sea','Bridge to Bananas','Slipping Past Snakes',
+  'Haunted House','Spider’s Web','Never Smile at a Crocodile'];
+const choices = [];
+let selected = -1;
+let requestId = 0;
 
-  <!-- Canvas -->
-  <div id="canvasContainer"><canvas id="mazeCanvas"></canvas></div>
+function disclose(panel, toggle, open) {
+  el(panel).hidden = !open;
+  el(toggle).setAttribute('aria-expanded', String(open));
+}
+function showList(open) {
+  disclose('sidebar', 'toggleSidebar', open);
+  if (open && compact.matches) disclose('toolbar','toolbarToggle',false);
+}
+function layout() {
+  showList(!compact.matches);
+  disclose('toolbar','toolbarToggle',!compact.matches);
+}
+layout();
+compact.addEventListener('change',layout);
+el('toggleSidebar').onclick = () => showList(el('sidebar').hidden);
+el('toolbarToggle').onclick = () => {
+  if (compact.matches) showList(false);
+  disclose('toolbar','toolbarToggle',el('toolbar').hidden);
+};
+el('toggleIntroBtn').onclick = () => el('introTray').showModal();
+el('closeIntro').onclick = () => el('introTray').close();
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !el('sidebar').hidden) {
+    showList(false);
+    el('toggleSidebar').focus();
+  }
+});
 
-  <script>
-    // Elements
-    const sidebar = document.getElementById('sidebar');
-    const toolbar = document.getElementById('toolbar');
-    const toolbarToggle = document.getElementById('toolbarToggle');
-    const introTray = document.getElementById('introTray');
-    const canvas = document.getElementById('mazeCanvas');
-    const ctx = canvas.getContext('2d');
-    const colorPicker = document.getElementById('colorPicker');
-    const thicknessSlider = document.getElementById('thicknessSlider');
-    const timerDisplay = document.getElementById('timerDisplay');
+// Keep ink on a transparent layer in image coordinates. Resizing changes only CSS.
+function fitBoard() {
+  const stage = el('stage');
+  if (!stage.clientWidth || !stage.clientHeight) return;
+  const scale = Math.min(stage.clientWidth / canvas.width, stage.clientHeight / canvas.height);
+  board.style.width = canvas.width * scale + 'px';
+  board.style.height = canvas.height * scale + 'px';
+}
+new ResizeObserver(fitBoard).observe(el('stage'));
 
-    let currentImage = new Image();
-    let drawing = false;
-    let lastX = 0, lastY = 0;
-    let timerInterval;
+function loadMaze(index) {
+  const id = ++requestId;
+  if (compact.matches && !el('sidebar').hidden) {
+    showList(false);
+    el('toggleSidebar').focus();
+  }
+  if (index === selected && !board.hidden) return;
+  resetPen();
+  el('savePng').disabled = el('scoreBtn').disabled = el('undo').disabled = true;
+  board.hidden = true;
+  el('message').textContent = '';
+  const label = titles[Math.floor(index/2)] + (index%2 ? ' · With points' : '');
+  el('name').textContent = 'Loading ' + label + '…';
+  const image = new Image();
+  image.alt = '';
+  image.draggable = false;
+  image.id = 'picture';
+  image.onload = () => {
+    if (id !== requestId) return;
+    selected = index;
+    choices.forEach((button,i) => button.setAttribute('aria-current',String(i === selected)));
+    el('picture').replaceWith(image);
+    strokes.length = 0;
+    el('savePng').disabled = el('scoreBtn').disabled = false;
+    resetDraft();
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.setAttribute('aria-label',label + ' drawing board');
+    el('name').textContent = label;
+    fitBoard();
+    board.hidden = false;
+  };
+  image.onerror = () => {
+    if (id !== requestId) return;
+    el('name').textContent = label;
+    el('message').textContent = 'Cannot open img/maze' + (index+1) + '.png. Check the img folder, then select the maze again.';
+  };
+  image.src = 'img/maze' + (index+1) + '.png';
+}
+for (let i=0; i<titles.length*2; i++) {
+  const button = document.createElement('button');
+  const thumb = document.createElement('span');
+  thumb.className = 'thumb';
+  thumb.style.backgroundPositionY = (-i*42.5) + 'px';
+  const label = document.createElement('span');
+  label.textContent = titles[Math.floor(i/2)];
+  const variant = document.createElement('small');
+  variant.textContent = i%2 ? 'With points' : 'Standard';
+  label.append(variant);
+  button.append(thumb,label);
+  button.onclick = () => loadMaze(i);
+  choices.push(button);
+  el('mazeList').append(button);
+}
 
-    // UI toggles (call resizeCanvas so the internal buffer matches new CSS size)
-    document.getElementById('toggleSidebar').addEventListener('click', () => {
-      sidebar.classList.toggle('closed');
-      // allow CSS transition to complete before measuring
-      setTimeout(resizeCanvas, 310);
-    });
+el('random').onclick = () => {
+  const count = choices.length;
+  const index = selected < 0 ? Math.floor(Math.random()*count)
+    : (selected + 1 + Math.floor(Math.random()*(count-1))) % count;
+  loadMaze(index);
+};
 
-    document.getElementById('toggleIntroBtn').addEventListener('click', () => {
-      introTray.classList.toggle('open');
-      setTimeout(resizeCanvas, 310);
-    });
-    document.getElementById('closeIntro').addEventListener('click', () => {
-      introTray.classList.remove('open');
-      setTimeout(resizeCanvas, 310);
-    });
-
-    toolbarToggle.addEventListener('click', () => {
-      toolbar.classList.toggle('collapsed');
-    });
-
-    // HiDPI sizing
-    function resizeCanvas() {
-      const dpr = window.devicePixelRatio || 1;
-      const cssWidth = canvas.clientWidth;
-      const cssHeight = canvas.clientHeight;
-
-      canvas.width = Math.round(cssWidth * dpr);
-      canvas.height = Math.round(cssHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      drawMaze();
-    }
-    window.addEventListener('resize', resizeCanvas);
-
-    // Draw maze centered/contained
-    function drawMaze() {
-      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-
-      if (currentImage && currentImage.complete && currentImage.naturalWidth) {
-        const cw = canvas.clientWidth;
-        const ch = canvas.clientHeight;
-        const ratio = Math.min(cw / currentImage.width, ch / currentImage.height);
-        const w = currentImage.width * ratio;
-        const h = currentImage.height * ratio;
-        const x = (cw - w) / 2;
-        const y = (ch - h) / 2;
-        ctx.drawImage(currentImage, x, y, w, h);
-      }
-    }
-
-    // Pointer drawing
-    function getPos(e) {
-      const rect = canvas.getBoundingClientRect();
-      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    }
-
-    canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== undefined && e.button !== 0) return;
-      e.preventDefault();
-      canvas.setPointerCapture(e.pointerId);
-      drawing = true;
-      const p = getPos(e);
-      lastX = p.x; lastY = p.y;
-    }, { passive: false });
-
-    canvas.addEventListener('pointermove', (e) => {
-      if (!drawing) return;
-      e.preventDefault();
-      const p = getPos(e);
-      ctx.strokeStyle = colorPicker.value;
-      ctx.lineWidth = Number(thicknessSlider.value);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(lastX, lastY);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      lastX = p.x; lastY = p.y;
-    }, { passive: false });
-
-    function endStroke(e) {
-      if (!drawing) return;
-      e.preventDefault();
-      drawing = false;
-      try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
-    }
-    canvas.addEventListener('pointerup', endStroke, { passive: false });
-    canvas.addEventListener('pointercancel', endStroke, { passive: false });
-    canvas.addEventListener('pointerleave', endStroke, { passive: false });
-
-    // Maze selection
-    document.getElementById('mazeList').addEventListener('click', (e) => {
-      const li = e.target.closest('li');
-      if (!li) return;
-      currentImage.src = li.getAttribute('data-src');
-    });
-
-    // Default maze
-    currentImage.src = 'img/maze1.png';
-    currentImage.onload = drawMaze;
-
-    // Controls
-    document.getElementById('clearBtn').addEventListener('click', () => {
-      clearInterval(timerInterval);
-      drawMaze();
-      timerDisplay.textContent = '00:00';
-    });
-
-    document.getElementById('fullscreenBtn').addEventListener('click', () => {
-      const cnt = document.getElementById('canvasContainer');
-      if (!document.fullscreenElement) cnt.requestFullscreen().catch(()=>{});
-      else document.exitFullscreen();
-    });
-
-    // Timer
-    document.getElementById('startTimerBtn').addEventListener('click', () => {
-      clearInterval(timerInterval);
-      let t = parseInt(document.getElementById('timeSelect').value, 10);
-      const renderTime = () => {
-        timerDisplay.textContent =
-          `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
+// Store paths rather than a multi-megabyte bitmap for every undo step.
+const strokes = [];
+let stroke = null;
+let pointer = null;
+let position, penDown;
+function resetPen() {
+  stroke = null;
+  pointer = null;
+  penDown = false;
+  position = {x:0,y:0};
+  el('tip').hidden = true;
+}
+function paint(line, from, to) {
+  ctx.globalAlpha = line.alpha;
+  ctx.strokeStyle = line.colour;
+  ctx.lineWidth = line.width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.stroke();
+}
+function move(next, draw) {
+  if (draw && canvas.clientWidth) {
+    if (!stroke) {
+      stroke = {
+        colour:el('colorPicker').value,
+        width:Number(el('thicknessSlider').value)*canvas.width/canvas.clientWidth,
+        alpha:Number(el('opacity').value)/100,
+        points:[position]
       };
-      renderTime();
-      timerInterval = setInterval(() => {
-        t--;
-        if (t < 0) {
-          clearInterval(timerInterval);
-          alert("Time's up!");
-        } else {
-          renderTime();
-        }
-      }, 1000);
-    });
-
-    // Initial fill
-    function initFill() {
-      canvas.style.width = '100%';
-      canvas.style.height = '100%';
-      resizeCanvas();
+      strokes.push(stroke);
+      el('undo').disabled = false;
     }
-    initFill();
-  </script>
+    paint(stroke,position,next);
+    stroke.points.push(next);
+  }
+  position = next;
+}
+el('opacity').oninput = () => {
+  el('percent').textContent = el('opacity').value + '%';
+  el('opacity').setAttribute('aria-valuetext',el('percent').textContent);
+};
+el('opacity').oninput();
+el('undo').onclick = () => {
+  if (!strokes.length) return;
+  endInput();
+  strokes.pop();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (const line of strokes) {
+    for (let i=1; i<line.points.length; i++) paint(line,line.points[i-1],line.points[i]);
+  }
+  el('undo').disabled = !strokes.length;
+  el('feedback').textContent = 'Stroke removed. Remaining strokes ' + strokes.length;
+};
+function locate(event) {
+  const r = canvas.getBoundingClientRect();
+  return {x:(event.clientX-r.left)*canvas.width/r.width, y:(event.clientY-r.top)*canvas.height/r.height};
+}
+canvas.onpointerdown = event => {
+  if (pointer !== null || event.button !== 0) return;
+  event.preventDefault();
+  resetPen();
+  pointer = event.pointerId;
+  canvas.setPointerCapture(pointer);
+  position = locate(event);
+};
+canvas.onpointermove = event => {
+  if (event.pointerId === pointer) move(locate(event),true);
+};
+function endStroke(event) {
+  if (event.pointerId === pointer) pointer = null;
+}
+canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = endStroke;
+window.addEventListener('blur',endInput);
+canvas.onblur = endInput;
+function endInput() {
+  stroke = null;
+  pointer = null;
+  penDown = false;
+  el('tip').hidden = true;
+}
+const directions = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowRight:[1,0],ArrowLeft:[-1,0]};
+canvas.onkeydown = event => {
+  if (pointer !== null || event.altKey || event.ctrlKey || event.metaKey) return;
+  const vector = directions[event.key];
+  if (!vector && event.key !== ' ') return;
+  event.preventDefault();
+  if (vector) {
+    const step = event.shiftKey ? 80 : 12;
+    const clamp = (n,max) => Math.max(0,Math.min(n,max));
+    move({x:clamp(position.x+vector[0]*step,canvas.width),
+          y:clamp(position.y+vector[1]*step,canvas.height)},penDown);
+  } else if (!event.repeat) {
+    stroke = null;
+    penDown = !penDown;
+    el('feedback').textContent = penDown ? 'Pen down' : 'Pen up';
+  }
+  const tip = el('tip');
+  tip.classList.toggle('down',penDown);
+  tip.hidden = false;
+  tip.style.left = 100*position.x/canvas.width + '%';
+  tip.style.top = 100*position.y/canvas.height + '%';
+};
+
+let timer, deadline, pausedMs = 0;
+function display(seconds) {
+  el('timerDisplay').textContent = [Math.floor(seconds/60),seconds%60]
+    .map(n => String(n).padStart(2,'0')).join(':');
+}
+function resetClock() {
+  clearTimeout(timer);
+  pausedMs = 0;
+  display(0);
+  el('pause').hidden = true;
+  el('pause').textContent = 'Pause';
+  el('timerDisplay').removeAttribute('data-paused');
+  el('startTimerBtn').textContent = 'Start timer';
+}
+function tick() {
+  const remaining = Math.max(0,deadline-Date.now());
+  display(Math.ceil(remaining/1000));
+  if (!remaining) { resetClock(); alert("Time’s up!"); return; }
+  timer = setTimeout(tick,remaining%1000 || 1000);
+}
+function runClock(ms) {
+  resetClock();
+  el('pause').hidden = false;
+  el('startTimerBtn').textContent = 'Restart';
+  deadline = Date.now() + ms;
+  tick();
+}
+el('startTimerBtn').onclick = () => runClock(Number(el('timeSelect').value)*1000);
+el('pause').onclick = () => {
+  if (pausedMs) { runClock(pausedMs); return; }
+  clearTimeout(timer);
+  pausedMs = Math.max(0,deadline-Date.now());
+  if (!pausedMs) { tick(); return; }
+  el('pause').textContent = 'Resume';
+  el('timerDisplay').setAttribute('data-paused','');
+  display(Math.ceil(pausedMs/1000));
+};
+el('clearBtn').onclick = () => {
+  resetClock();
+  resetPen();
+  strokes.length = 0;
+  el('undo').disabled = true;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  el('feedback').textContent = 'Drawing and timer cleared';
+};
+
+const rounds = [];
+function score() {
+  const bonus = Number(el('bonus').value);
+  const deduction = Number(el('deduct').value);
+  const total = 100 + bonus - deduction;
+  const valid = el('bonus').validity.valid && el('deduct').validity.valid;
+  el('formula').textContent = valid ? '100 + ' + bonus + ' − ' + deduction + ' =' : 'Use whole numbers from 0 to 99,999.';
+  el('total').value = valid ? total + ' pts' : '—';
+  return total;
+}
+function resetDraft() {
+  el('round').reset();
+  el('team').setCustomValidity('');
+  el('scoreNote').textContent = '';
+  score();
+}
+function rankTeams(message) {
+  const teams = new Map();
+  for (const round of rounds) {
+    const key = round.name.toLowerCase();
+    if (!teams.has(key)) teams.set(key,{name:round.name,count:0,points:0});
+    const team = teams.get(key);
+    team.count++;
+    team.points += round.points;
+  }
+  el('teams').replaceChildren();
+  el('ranking').replaceChildren();
+  for (const team of [...teams.values()].sort((a,b)=>b.points-a.points || a.name.localeCompare(b.name))) {
+    const row = el('ranking').insertRow();
+    for (const value of [team.name,team.count,team.points]) row.insertCell().textContent = value;
+    el('teams').append(new Option(team.name,team.name));
+  }
+  el('resetScores').disabled = el('removeRound').disabled = !rounds.length;
+  el('scoreNote').textContent = message;
+}
+el('scoreBtn').onclick = () => {
+  el('roundBoard').textContent = el('name').textContent;
+  el('scores').showModal();
+};
+el('closeScores').onclick = () => el('scores').close();
+el('round').oninput = () => {
+  el('team').setCustomValidity('');
+  el('scoreNote').textContent = '';
+  score();
+};
+el('round').onsubmit = event => {
+  event.preventDefault();
+  const name = el('team').value.trim();
+  if (!name) {
+    el('team').setCustomValidity('Enter a team name.');
+    el('team').reportValidity();
+    return;
+  }
+  const points = score();
+  rounds.push({name,points});
+  resetDraft();
+  rankTeams(name + ' scored ' + points + ' points.');
+};
+el('removeRound').onclick = () => {
+  const round = rounds.pop();
+  rankTeams('Removed ' + round.points + ' points for ' + round.name + '.');
+};
+el('resetScores').onclick = () => {
+  if (!confirm('Remove all team scores and start again?')) return;
+  rounds.length = 0;
+  resetDraft();
+  rankTeams('All scores cleared.');
+};
+
+// A file:// browser may restrict canvas reads. Allow an explicit local file selection.
+function exportNotice(text, local) {
+  el('exportText').textContent = text;
+  el('localImage').hidden = !local;
+  if (!el('exportProblem').open) el('exportProblem').showModal();
+}
+function savePng(image) {
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const filename = 'maze' + (selected+1);
+  const context = out.getContext('2d');
+  const failed = () => exportNotice('PNG export failed. Try again in another browser.',false);
+  if (!context) return failed();
+  context.fillStyle = 'white';
+  context.fillRect(0,0,out.width,out.height);
+  context.drawImage(image,0,0);
+  context.drawImage(canvas,0,0);
+  try {
+    out.toBlob(blob => {
+      if (!blob) return failed();
+      el('exportProblem').close();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename + '-route.png';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href),60000);
+    },'image/png');
+  } catch (error) {
+    if (error.name !== 'SecurityError') return failed();
+    exportNotice('Your browser needs permission to use the board image. Choose img/' + filename + '.png from the project folder. Your route will be included.',true);
+  }
+}
+el('savePng').onclick = () => savePng(el('picture'));
+el('localImage').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const name = 'maze' + (selected+1) + '.png';
+  if (file.name !== name) return exportNotice('Choose ' + name + ' from the img folder.',true);
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (image.width !== canvas.width || image.height !== canvas.height) throw Error();
+    if (el('exportProblem').open) savePng(image);
+  } catch {
+    exportNotice('Check you selected img/' + name + ' from inside the img folder.',true);
+  } finally { URL.revokeObjectURL(url); }
+};
+const full = el('fullscreenBtn');
+full.hidden = !document.fullscreenEnabled;
+full.onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    el('feedback').textContent = 'Fullscreen unavailable in this browser';
+    full.textContent = 'Fullscreen unavailable';
+  }
+};
+document.onfullscreenchange = () => {
+  full.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+};
+loadMaze(0);
+</script>
 </body>
 </html>
